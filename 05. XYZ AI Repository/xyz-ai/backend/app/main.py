@@ -189,6 +189,13 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False}
 
+    # --- THE SECURITY GATE: authorize before asking for clarification ---
+    decision = authorize(identity, intent, entities)
+    if not decision.allowed:
+        reply = reply_with("permission_denied", {"reason": decision.reason})
+        memory.add_turn(session_id, "assistant", reply)
+        return {"reply": reply, "intent": intent, "denied": True, "reason": decision.reason}
+
     # --- Missing info -> ask for clarification, no tool call yet ---
     if missing_info:
         memory.set_pending_clarification(session_id, intent, entities, missing_info)
@@ -203,13 +210,6 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
         reply = reply_with(intent, entities)
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False}
-
-    # --- THE SECURITY GATE: authorize before any tool call ---
-    decision = authorize(identity, intent, entities)
-    if not decision.allowed:
-        reply = reply_with("permission_denied", {"reason": decision.reason})
-        memory.add_turn(session_id, "assistant", reply)
-        return {"reply": reply, "intent": intent, "denied": True, "reason": decision.reason}
 
     # --- Execute the tool (mock API) ---
     tool_fn = tools.TOOL_MAP.get(intent)
