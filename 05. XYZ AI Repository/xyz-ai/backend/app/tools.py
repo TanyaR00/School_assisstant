@@ -405,9 +405,7 @@ def get_today_date(identity, entities: dict) -> dict:
     return {"date": date.today().isoformat(), "weekday": date.today().strftime("%A")}
 
 
-# ---------- Escalation ----------
-
-def submit_escalation(identity, target: str, context: str) -> dict:
+def submit_escalation(identity, target: str, context: str, target_teacher_id: str = None) -> dict:
     """
     Mock escalation service. Returns a real confirmation object.
     The AI must not tell the user the request was submitted until it
@@ -417,13 +415,71 @@ def submit_escalation(identity, target: str, context: str) -> dict:
     ticket_id = f"ESC-{uuid.uuid4().hex[:8].upper()}"
     with db.get_conn() as conn:
         conn.execute(
-            "INSERT INTO escalations (id, from_user_id, role, target, context, status, created_at) VALUES (?, ?, ?, ?, ?, 'submitted', ?)",
-            (ticket_id, identity.user_id, identity.role, target, context, datetime.utcnow().isoformat()),
+            (ticket_id, identity.user_id, identity.role, target, target_teacher_id, context, datetime.utcnow().isoformat()),
         )
     return {"status": "submitted", "ticket_id": ticket_id, "target": target}
 
 
+def get_own_absences(identity, entities: dict) -> dict:
+    student_id = _own_student_id(identity)
+    if not student_id:
+        raise PermissionDenied(identity.role, "get_own_absences", "No student record linked to this account.")
+    
+    with db.get_conn() as conn:
+        rows = conn.execute(
+            "SELECT record_date FROM attendance_records WHERE student_id = ? AND status = 'absent' ORDER BY record_date DESC LIMIT 5",
+            (student_id,)
+        ).fetchall()
+        
+    student = db.find_student(student_id)
+    return {"student": student["name"], "absences": [r["record_date"] for r in rows]}
+
+
+def add_calendar_item(identity, entities: dict) -> dict:
+    item_type = entities.get("item_type", "event").lower()
+    title = entities.get("title")
+    date_str = entities.get("date")
+
+    if not title:
+        raise ValueError("missing_title")
+    if not date_str:
+        raise ValueError("missing_date")
+
+    if item_type in ("homework", "assignment"):
+        item_type = "homework"
+    elif item_type in ("test", "exam"):
+        item_type = "test"
+    elif item_type in ("holiday",):
+        item_type = "holiday"
+    else:
+        item_type = "event"
+
+    class_id = identity.class_id or "class_1"
+    ticket_id = str(uuid.uuid4())
+
+    with db.get_conn() as conn:
+        if item_type == "homework":
+            conn.execute(
+                "INSERT INTO assignments (id, class_id, subject, title, due_date, description) VALUES (?, ?, ?, ?, ?, ?)",
+                (ticket_id, class_id, "General", title, date_str, "Added via Assistant")
+            )
+        elif item_type == "test":
+            conn.execute(
+                "INSERT INTO exams (id, class_id, subject, exam_date, exam_type) VALUES (?, ?, ?, ?, ?)",
+                (ticket_id, class_id, "General", date_str, "Test")
+            )
+        else: # holiday or event
+            conn.execute(
+                "INSERT INTO calendar_events (id, event_type, title, event_date) VALUES (?, ?, ?, ?)",
+                (ticket_id, item_type, title, date_str)
+            )
+
+    return {"status": "added", "item_type": item_type, "title": title, "date": date_str}
+
+
 TOOL_MAP = {
+    "add_calendar_item": add_calendar_item,
+    "get_own_absences": get_own_absences,
     "get_own_attendance": get_own_attendance,
     "get_child_attendance": get_child_attendance,
     "mark_attendance": mark_attendance,

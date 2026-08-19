@@ -4,8 +4,12 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>XYZ AI — School Assistant</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%8F%AB</text></svg>" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%232563eb%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z%22/><path d=%22M6 12v5c0 2 2 3 6 3s6-1 6-3v-5%22/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css" />
+<script src="https://unpkg.com/lucide@latest"></script>
 <script>
   (function () {
     var saved = localStorage.getItem("xyz-ai-theme");
@@ -19,37 +23,36 @@
 <!-- ================= LANDING / SIGN-IN ================= -->
 <div id="landing-screen" class="landing">
   <nav class="landing-nav">
-    <div class="brand"><span class="brand-mark">🏫</span> XYZ AI · School Assistant</div>
-    <div class="env-tag">Demo Environment</div>
+    <div class="brand"><span class="brand-mark"><i data-lucide="graduation-cap"></i></span> <span data-translate="School Assistant">XYZ AI · School Assistant</span></div>
+    <div class="env-tag" data-translate="Demo Environment">Demo Environment</div>
   </nav>
   <div class="landing-body">
     <div class="landing-hero">
-      <h1>School Assistant</h1>
-      <p class="lead">Your intelligent assistant for all school-related information and support — attendance, grades, timetable, assignments, and more, in your own language.</p>
+      <h1 data-translate="School Assistant">School Assistant</h1>
+      <p class="lead" data-translate="Your intelligent assistant for all school-related information and support — attendance, grades, timetable, assignments, and more, in your own language.">Your intelligent assistant for all school-related information and support — attendance, grades, timetable, assignments, and more, in your own language.</p>
       <div class="feature-grid">
         <div class="feature-card">
-          <div class="feature-icon">ℹ️</div>
-          <div><h3>Get information</h3><p>Attendance, grades, timetable, assignments and more.</p></div>
+          <div class="feature-icon"><i data-lucide="info"></i></div>
+          <div><h3 data-translate="Get information">Get information</h3><p data-translate="Attendance, grades, timetable, assignments and more.">Attendance, grades, timetable, assignments and more.</p></div>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">💬</div>
-          <div><h3>Talk naturally</h3><p>Chat in your language and get instant help.</p></div>
+          <div class="feature-icon"><i data-lucide="message-square"></i></div>
+          <div><h3 data-translate="Talk naturally">Talk naturally</h3><p data-translate="Chat in your language and get instant help.">Chat in your language and get instant help.</p></div>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">👥</div>
-          <div><h3>Role-based access</h3><p>Personalized information based on your role.</p></div>
+          <div class="feature-icon"><i data-lucide="users"></i></div>
+          <div><h3 data-translate="Role-based access">Role-based access</h3><p data-translate="Personalized information based on your role.">Personalized information based on your role.</p></div>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">🛡️</div>
-          <div><h3>Secure &amp; safe</h3><p>Your data is protected — access is always authorized.</p></div>
+          <div class="feature-icon"><i data-lucide="shield-check"></i></div>
+          <div><h3 data-translate="Secure &amp; safe">Secure &amp; safe</h3><p data-translate="Your data is protected — access is always authorized.">Your data is protected — access is always authorized.</p></div>
         </div>
       </div>
     </div>
     <div class="signin-card">
-      <h2>Sign in</h2>
-      <p class="sub">Choose your account to continue</p>
+      <h2 data-translate="Sign in">Sign in</h2>
+      <p class="sub" data-translate="Choose your account to continue">Choose your account to continue</p>
       <div id="user-list" class="user-list"></div>
-      <p class="hint">Demo sign-in — no password needed. A real deployment would connect to the school's identity provider.</p>
     </div>
   </div>
 </div>
@@ -57,20 +60,20 @@
 <!-- ================= APP SHELL ================= -->
 <div id="app-screen" class="app-shell hidden">
   <header class="topnav">
-    <div class="brand"><span class="brand-mark">🏫</span> XYZ AI · School Assistant</div>
+    <div class="brand"><span class="brand-mark"><i data-lucide="graduation-cap"></i></span> <span data-translate="School Assistant">XYZ AI · School Assistant</span></div>
     <div class="topnav-links" id="topnav-links"></div>
     <div class="topnav-right">
       <select id="language-select" class="lang-select"></select>
-      <button id="theme-toggle" class="icon-btn" title="Toggle dark / light mode">🌙</button>
-      <button id="notif-btn" class="icon-btn" title="Notifications">🔔</button>
+      <button id="theme-toggle" class="icon-btn" title="Toggle dark / light mode"><i data-lucide="moon"></i></button>
+      <button id="notif-btn" class="icon-btn" title="Notifications"><i data-lucide="bell"></i></button>
       <div class="user-chip" id="user-chip">
-        <span class="avatar-badge" id="avatar-badge">🎒</span>
+        <span class="avatar-badge" id="avatar-badge"><i data-lucide="user"></i></span>
         <span class="chip-text">
           <span class="chip-name" id="user-name-label">—</span>
           <span class="chip-role" id="role-chip">student</span>
         </span>
       </div>
-      <button id="logout-btn" class="icon-btn" title="Switch user">⇄</button>
+      <button id="logout-btn" class="icon-btn" title="Switch user"><i data-lucide="log-out"></i></button>
     </div>
   </header>
 
@@ -83,9 +86,9 @@
       <section id="page-assistant" class="page">
         <div class="chat-column">
           <div class="chat-column-header" id="chat-header">
-            <span class="avatar-badge" id="chat-avatar">🎒</span>
+            <span class="avatar-badge" id="chat-avatar"><i data-lucide="user"></i></span>
             <div>
-              <div class="title" id="persona-title">Academic Assistant</div>
+              <div class="title" id="persona-title" data-translate="Academic Assistant">Academic Assistant</div>
               <div class="sub">● Online</div>
             </div>
           </div>
@@ -94,103 +97,127 @@
           <div id="typing-indicator" class="typing-indicator hidden"><span></span><span></span><span></span></div>
           <div id="error-banner-slot"></div>
           <div id="escalation-actions" class="escalation-actions hidden">
-            <button class="escalate-btn" data-target="teacher">👩‍🏫 Talk to Teacher</button>
-            <button class="escalate-btn" data-target="management">🏫 Contact School Management</button>
+            <button class="escalate-btn" data-target="teacher"><i data-lucide="presentation"></i> <span data-translate="Talk to Teacher">Talk to Teacher</span></button>
+            <button class="escalate-btn" data-target="management"><i data-lucide="landmark"></i> <span data-translate="Contact School Management">Contact School Management</span></button>
           </div>
           <form id="chat-form" class="chat-form">
             <input id="chat-input" type="text" placeholder="Ask about attendance, grades, timetable…" autocomplete="off" />
-            <button id="mic-btn" type="button" class="icon-btn" title="Voice input">🎤</button>
-            <button type="submit" class="send-btn">Send</button>
+            <button id="mic-btn" type="button" class="icon-btn" title="Voice input"><i data-lucide="mic"></i></button>
+            <button type="submit" class="send-btn" data-translate="Send">Send</button>
           </form>
         </div>
         <aside class="glance-panel" id="glance-panel">
-          <h3>At a Glance</h3>
+          <!-- Interactive AI Avatar -->
+          <div class="avatar-box" id="avatar-box">
+            <div class="avatar-face" id="avatar-face">
+              <div class="avatar-eye left" id="eye-left"></div>
+              <div class="avatar-eye right" id="eye-right"></div>
+              <div class="avatar-mouth" id="avatar-mouth"></div>
+            </div>
+            <div class="avatar-status" id="avatar-status" data-translate="Today">Idle</div>
+          </div>
+
+          <!-- Calendar Widget -->
+          <div id="glance-calendar" class="glance-calendar hidden">
+            <h4 data-translate="Calendar">Calendar</h4>
+            <div class="calendar-month-year" id="cal-month-year"></div>
+            <div class="calendar-grid" id="cal-grid"></div>
+            <div class="calendar-events-list" id="cal-events"></div>
+          </div>
+
+          <!-- Message/Call Requests Widget -->
+          <div id="glance-escalations" class="glance-escalations hidden">
+            <h4 data-translate="Message Requests">Message Requests</h4>
+            <div class="escalations-list" id="esc-list"></div>
+          </div>
+
+          <h3 data-translate="At a Glance">At a Glance</h3>
           <div id="glance-stats"></div>
           <div class="glance-actions" id="glance-actions">
-            <h4>Quick Actions</h4>
+            <h4 data-translate="Quick Actions">Quick Actions</h4>
           </div>
         </aside>
       </section>
 
       <!-- Attendance -->
       <section id="page-attendance" class="page">
-        <div class="page-header"><h2>Attendance Overview</h2><span class="page-note" id="attendance-note"></span></div>
+        <div class="page-header"><h2 data-translate="Attendance Overview">Attendance Overview</h2><span class="page-note" id="attendance-note"></span></div>
         <div class="stat-grid" id="attendance-stats"></div>
         <div class="panel" id="attendance-chart-panel">
-          <h3>Attendance Trend</h3>
+          <h3 data-translate="Attendance Trend">Attendance Trend</h3>
           <div class="chart-wrap" id="attendance-chart"></div>
         </div>
         <div class="panel" id="attendance-table-panel">
-          <h3 id="attendance-table-title">This Week</h3>
+          <h3 id="attendance-table-title" data-translate="This Week">This Week</h3>
           <div id="attendance-table"></div>
         </div>
       </section>
 
       <!-- Academics -->
       <section id="page-academics" class="page">
-        <div class="page-header"><h2>Academics</h2></div>
+        <div class="page-header"><h2 data-translate="Academics">Academics</h2></div>
         <div id="academics-content"></div>
       </section>
 
       <!-- Timetable -->
       <section id="page-timetable" class="page">
-        <div class="page-header"><h2>My Timetable</h2></div>
+        <div class="page-header"><h2 data-translate="My Timetable">My Timetable</h2></div>
         <div id="timetable-content"></div>
-        <div class="panel">💡 Note: Timetable is subject to change. Please check regularly.</div>
+        <div class="panel info-banner"><i data-lucide="info"></i> <span data-translate="Note: Timetable is subject to change. Please check regularly.">Note: Timetable is subject to change. Please check regularly.</span></div>
       </section>
 
       <!-- Assignments -->
       <section id="page-assignments" class="page">
-        <div class="page-header"><h2>Assignments</h2></div>
+        <div class="page-header"><h2 data-translate="Assignments">Assignments</h2></div>
         <div id="assignments-content"></div>
       </section>
 
       <!-- Exams -->
       <section id="page-exams" class="page">
-        <div class="page-header"><h2>Exams</h2></div>
+        <div class="page-header"><h2 data-translate="Exams">Exams</h2></div>
         <div id="exams-content"></div>
       </section>
 
       <!-- Teacher contact (parent) -->
       <section id="page-teacher-contact" class="page">
-        <div class="page-header"><h2>Teacher Contact</h2></div>
+        <div class="page-header"><h2 data-translate="Teacher Contact">Teacher Contact</h2></div>
         <div id="teacher-contact-content"></div>
       </section>
 
       <!-- Roster / management overview -->
       <section id="page-roster" class="page">
-        <div class="page-header"><h2 id="roster-title">Class Roster</h2></div>
+        <div class="page-header"><h2 id="roster-title" data-translate="Class Roster">Class Roster</h2></div>
         <div id="roster-content"></div>
       </section>
 
       <!-- School info -->
       <section id="page-school-info" class="page">
-        <div class="page-header"><h2>School Information</h2></div>
+        <div class="page-header"><h2 data-translate="School Information">School Information</h2></div>
         <div id="school-info-content"></div>
       </section>
 
       <!-- Help & support -->
       <section id="page-help" class="page">
-        <div class="page-header"><h2>Help &amp; Support</h2></div>
+        <div class="page-header"><h2 data-translate="Help & Support">Help &amp; Support</h2></div>
         <div class="help-grid">
           <div class="help-card">
-            <h4>👩‍🏫 Talk to your teacher</h4>
-            <p>Ask a question, share a concern, or request a call. We'll only confirm once the request is actually submitted.</p>
-            <button class="glance-btn" data-help-escalate="teacher">Request a call with teacher</button>
+            <h4><i data-lucide="presentation"></i> <span data-translate="Talk to your teacher">Talk to your teacher</span></h4>
+            <p data-translate="Ask a question, share a concern, or request a call. We'll only confirm once the request is actually submitted.">Ask a question, share a concern, or request a call. We'll only confirm once the request is actually submitted.</p>
+            <button class="glance-btn" data-help-escalate="teacher"><i data-lucide="phone"></i> <span data-translate="Request a call with teacher">Request a call with teacher</span></button>
           </div>
           <div class="help-card">
-            <h4>🏫 Contact school management</h4>
-            <p>For anything beyond your teacher's scope — admissions, fees, policy, escalations.</p>
-            <button class="glance-btn" data-help-escalate="management">Contact school management</button>
+            <h4><i data-lucide="landmark"></i> <span data-translate="Contact school management">Contact school management</span></h4>
+            <p data-translate="For anything beyond your teacher's scope — admissions, fees, policy, escalations.">For anything beyond your teacher's scope — admissions, fees, policy, escalations.</p>
+            <button class="glance-btn" data-help-escalate="management"><i data-lucide="mail"></i> <span data-translate="Contact school management">Contact school management</span></button>
           </div>
           <div class="help-card">
-            <h4>💬 Ask the assistant</h4>
-            <p>Attendance, grades, timetable, assignments, exams — just ask, in your own words, in your own language.</p>
-            <button class="glance-btn" data-goto="assistant">Open Assistant</button>
+            <h4><i data-lucide="message-square"></i> <span data-translate="Ask the assistant">Ask the assistant</span></h4>
+            <p data-translate="Attendance, grades, timetable, assignments, exams — just ask, in your own words, in your own language.">Attendance, grades, timetable, assignments, exams — just ask, in your own words, in your own language.</p>
+            <button class="glance-btn" data-goto="assistant"><i data-lucide="message-square"></i> <span data-translate="Open Assistant">Open Assistant</span></button>
           </div>
           <div class="help-card">
-            <h4>🔒 About your data</h4>
-            <p>Your role determines what you can see. Permissions are enforced by the server, never just by what the assistant says.</p>
+            <h4><i data-lucide="shield-alert"></i> <span data-translate="About your data">About your data</span></h4>
+            <p data-translate="Your role determines what you can see. Permissions are enforced by the server, never just by what the assistant says.">Your role determines what you can see. Permissions are enforced by the server, never just by what the assistant says.</p>
           </div>
         </div>
       </section>
@@ -199,6 +226,6 @@
   </div>
 </div>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>

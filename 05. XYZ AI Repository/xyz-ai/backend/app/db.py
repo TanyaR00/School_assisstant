@@ -43,8 +43,21 @@ def get_conn():
 
 
 def init_db(reset: bool = False):
+    # If the database exists but has incomplete mock data, reset it.
+    if not reset and os.path.exists(DB_PATH):
+        try:
+            with get_conn() as conn:
+                count = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+                if count < 90:
+                    reset = True
+        except Exception:
+            reset = True
+
     if reset and os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
+        try:
+            os.remove(DB_PATH)
+        except Exception:
+            pass
 
     with get_conn() as conn:
         c = conn.cursor()
@@ -86,6 +99,7 @@ def init_db(reset: bool = False):
                 from_user_id TEXT NOT NULL,
                 role TEXT NOT NULL,
                 target TEXT NOT NULL CHECK(target IN ('teacher','management')),
+                target_teacher_id TEXT,
                 context TEXT,
                 status TEXT NOT NULL DEFAULT 'submitted',
                 created_at TEXT NOT NULL
@@ -133,24 +147,52 @@ def init_db(reset: bool = False):
                 exam_date TEXT NOT NULL,
                 exam_type TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS calendar_events (
+                id TEXT PRIMARY KEY,
+                event_type TEXT NOT NULL CHECK(event_type IN ('holiday','event')),
+                title TEXT NOT NULL,
+                event_date TEXT NOT NULL
+            );
             """
         )
 
         # Idempotent seed — only seed if empty
-        existing = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if existing > 0:
+        existing = c.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+        if existing >= 90:
             return
 
         # Classes
         c.execute("INSERT INTO classes (id, name, teacher_id) VALUES (?, ?, ?)",
                    ("class_1", "Grade 8 - A", "user_teacher_1"))
+        c.execute("INSERT INTO classes (id, name, teacher_id) VALUES (?, ?, ?)",
+                   ("class_2", "Grade 8 - B", "user_teacher_2"))
+        c.execute("INSERT INTO classes (id, name, teacher_id) VALUES (?, ?, ?)",
+                   ("class_3", "Grade 9 - A", "user_teacher_3"))
 
-        # Students
-        students = [
-            ("student_1", "Rahul Sharma", "class_1", 1),
-            ("student_2", "Ananya Iyer", "class_1", 2),
-            ("student_3", "Kabir Singh", "class_1", 3),
+        # Students (30 dummy students in EACH class, total 90 students)
+        first_names = [
+            "Rahul", "Ananya", "Kabir", "Rohan", "Sneha", "Amit", "Pooja", "Vikram", "Neha", "Arjun",
+            "Priya", "Aditya", "Divya", "Ishaan", "Riya", "Sameer", "Tanvi", "Kunal", "Simran", "Yash",
+            "Aarav", "Dia", "Hrithik", "Kiara", "Manav", "Nidhi", "Parth", "Rhea", "Siddharth", "Tara"
         ]
+        last_names = [
+            "Sharma", "Iyer", "Singh", "Gupta", "Patel", "Verma", "Rao", "Sen", "Joshi", "Nair",
+            "Mehta", "Roy", "Dutta", "Shah", "Kapoor", "Jain", "Mishra", "Saxena", "Kaur", "Pandey",
+            "Malhotra", "Deshmukh", "Bhat", "Reddy", "Gill", "Choudhury", "Trivedi", "Banerjee", "Bose", "Swaminathan"
+        ]
+        
+        students = []
+        # Class 1: student_1 to student_30
+        for i in range(30):
+            students.append((f"student_{i+1}", f"{first_names[i]} {last_names[i]}", "class_1", i + 1))
+        # Class 2: student_31 to student_60
+        for i in range(30):
+            students.append((f"student_{i+31}", f"{first_names[i]} {last_names[(i+2)%30]}", "class_2", i + 1))
+        # Class 3: student_61 to student_90
+        for i in range(30):
+            students.append((f"student_{i+61}", f"{first_names[i]} {last_names[(i+5)%30]}", "class_3", i + 1))
+
         c.executemany("INSERT INTO students (id, name, class_id, roll_number) VALUES (?, ?, ?, ?)", students)
 
         # Users (mock auth — no passwords, this is a demo identity picker)
@@ -158,6 +200,8 @@ def init_db(reset: bool = False):
             ("user_student_1", "Rahul Sharma", "student", "student_1", None, "rahul.sharma@student.greenwood.example", None),
             ("user_parent_1", "Mrs. Sharma", "parent", "student_1", None, "sharma.parent@greenwood.example", "+91 98765 43210"),
             ("user_teacher_1", "Ms. Kapoor", "teacher", None, "class_1", "kapoor.teacher@greenwood.example", "+91 98111 22334"),
+            ("user_teacher_2", "Mr. Patel", "teacher", None, "class_2", "patel.teacher@greenwood.example", "+91 98333 44556"),
+            ("user_teacher_3", "Ms. Das", "teacher", None, "class_3", "das.teacher@greenwood.example", "+91 98444 55667"),
             ("user_principal_1", "Dr. Verma", "principal", None, None, "verma.principal@greenwood.example", "+91 98222 33445"),
         ]
         c.executemany(
@@ -165,28 +209,29 @@ def init_db(reset: bool = False):
             users,
         )
 
-        # Attendance history: last 20 school days, mostly present
+        # Attendance history: last 20 school days
         today = date.today()
         for sid, _, _, _ in students:
             for i in range(20):
                 d = today - timedelta(days=i)
                 if d.weekday() >= 5:  # skip weekends
                     continue
+                # Make attendance realistic with occasional absences
                 status = "present"
-                # Rahul has a couple of absences to make numbers realistic
-                if sid == "student_1" and i in (2, 7):
+                if hash(sid + str(i)) % 10 == 0:  # ~10% absence rate
                     status = "absent"
                 c.execute(
                     "INSERT OR IGNORE INTO attendance_records (id, student_id, record_date, status) VALUES (?, ?, ?, ?)",
                     (str(uuid.uuid4()), sid, d.isoformat(), status),
                 )
 
-        # Subjects
+        # Subjects for each class
         subject_names = ["Mathematics", "Science", "English", "Social Studies", "Hindi"]
-        c.executemany(
-            "INSERT INTO subjects (id, class_id, name) VALUES (?, ?, ?)",
-            [(str(uuid.uuid4()), "class_1", name) for name in subject_names],
-        )
+        for class_id in ["class_1", "class_2", "class_3"]:
+            c.executemany(
+                "INSERT INTO subjects (id, class_id, name) VALUES (?, ?, ?)",
+                [(str(uuid.uuid4()), class_id, name) for name in subject_names],
+            )
 
         # Grades — one term, varied but plausible scores per student/subject
         def _letter(score: int) -> str:
@@ -200,13 +245,11 @@ def init_db(reset: bool = False):
                 return "C"
             return "D"
 
-        grade_rows = {
-            "student_1": [78, 85, 91, 74, 88],   # Rahul Sharma
-            "student_2": [92, 95, 89, 90, 93],   # Ananya Iyer
-            "student_3": [65, 70, 72, 68, 75],   # Kabir Singh
-        }
-        for sid, scores in grade_rows.items():
-            for subject, score in zip(subject_names, scores):
+        import random
+        random.seed(42)
+        for sid, _, _, _ in students:
+            for subject in subject_names:
+                score = random.randint(55, 98)
                 c.execute(
                     "INSERT INTO grades (id, student_id, subject, term, score, grade_letter) VALUES (?, ?, ?, ?, ?, ?)",
                     (str(uuid.uuid4()), sid, subject, "Term 1", score, _letter(score)),
@@ -216,16 +259,18 @@ def init_db(reset: bool = False):
         days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
         period_times = [("9:00 AM", "9:45 AM"), ("9:45 AM", "10:30 AM"), ("10:45 AM", "11:30 AM"),
                          ("11:30 AM", "12:15 PM"), ("1:00 PM", "1:45 PM")]
-        for day_idx, day in enumerate(days):
-            for period_idx, (start, end) in enumerate(period_times):
-                subject = subject_names[(day_idx + period_idx) % len(subject_names)]
-                c.execute(
-                    """INSERT INTO timetable (id, class_id, day_of_week, period, start_time, end_time, subject, teacher_name)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (str(uuid.uuid4()), "class_1", day, period_idx + 1, start, end, subject, "Ms. Kapoor"),
-                )
+        class_teachers = {"class_1": "Ms. Kapoor", "class_2": "Mr. Patel", "class_3": "Ms. Das"}
+        for class_id, teacher_name in class_teachers.items():
+            for day_idx, day in enumerate(days):
+                for period_idx, (start, end) in enumerate(period_times):
+                    subject = subject_names[(day_idx + period_idx) % len(subject_names)]
+                    c.execute(
+                        """INSERT INTO timetable (id, class_id, day_of_week, period, start_time, end_time, subject, teacher_name)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (str(uuid.uuid4()), class_id, day, period_idx + 1, start, end, subject, teacher_name),
+                    )
 
-        # Assignments — a mix of overdue, due-soon, and upcoming
+        # Assignments — a mix of overdue, due-soon, and upcoming for all classes
         assignments = [
             ("Mathematics", "Worksheet: Linear Equations Ch.4", today + timedelta(days=3),
              "Solve all 12 problems and show your working."),
@@ -234,21 +279,35 @@ def init_db(reset: bool = False):
             ("English", "Essay: My Favourite Book", today - timedelta(days=1),
              "500-word essay, submitted via the class folder."),
         ]
-        for subject, title, due, desc in assignments:
-            c.execute(
-                "INSERT INTO assignments (id, class_id, subject, title, due_date, description) VALUES (?, ?, ?, ?, ?, ?)",
-                (str(uuid.uuid4()), "class_1", subject, title, due.isoformat(), desc),
-            )
+        for class_id in ["class_1", "class_2", "class_3"]:
+            for subject, title, due, desc in assignments:
+                c.execute(
+                    "INSERT INTO assignments (id, class_id, subject, title, due_date, description) VALUES (?, ?, ?, ?, ?, ?)",
+                    (str(uuid.uuid4()), class_id, subject, title, due.isoformat(), desc),
+                )
 
         # Exams — upcoming unit tests
         exams = [
             ("Science", today + timedelta(days=5), "Unit Test"),
             ("Mathematics", today + timedelta(days=12), "Mid-Term"),
         ]
-        for subject, exam_date, exam_type in exams:
+        for class_id in ["class_1", "class_2", "class_3"]:
+            for subject, exam_date, exam_type in exams:
+                c.execute(
+                    "INSERT INTO exams (id, class_id, subject, exam_date, exam_type) VALUES (?, ?, ?, ?, ?)",
+                    (str(uuid.uuid4()), class_id, subject, exam_date.isoformat(), exam_type),
+                )
+        # Calendar Events (holidays and events)
+        cal_events = [
+            ("holiday", "Independence Day", "2026-08-15"),
+            ("holiday", "Raksha Bandhan", "2026-08-28"),
+            ("event", "Term Exams Start", "2026-08-24"),
+            ("event", "School Picnic", "2026-08-31"),
+        ]
+        for ev_type, title, ev_date in cal_events:
             c.execute(
-                "INSERT INTO exams (id, class_id, subject, exam_date, exam_type) VALUES (?, ?, ?, ?, ?)",
-                (str(uuid.uuid4()), "class_1", subject, exam_date.isoformat(), exam_type),
+                "INSERT INTO calendar_events (id, event_type, title, event_date) VALUES (?, ?, ?, ?)",
+                (str(uuid.uuid4()), ev_type, title, ev_date),
             )
 
 
@@ -364,3 +423,9 @@ def get_attendance_days(student_id: str, limit: int = 14):
     for d in days:
         d["weekday"] = date.fromisoformat(d["record_date"]).strftime("%a")
     return days
+
+
+def get_calendar_events():
+    with get_conn() as conn:
+        rows = conn.execute("SELECT event_type, title, event_date FROM calendar_events").fetchall()
+        return [dict(r) for r in rows]

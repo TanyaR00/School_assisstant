@@ -24,7 +24,7 @@ ROLE_INTENT_PERMISSIONS = {
     "student": {
         "get_own_attendance", "get_own_grades", "get_own_subjects",
         "get_own_timetable", "get_own_assignments", "get_own_exams",
-        "escalate_to_teacher", "escalate_to_management",
+        "escalate_to_teacher", "escalate_to_management", "get_own_absences",
     },
     "parent": {
         "get_child_attendance", "get_child_grades", "get_child_subjects",
@@ -36,10 +36,10 @@ ROLE_INTENT_PERMISSIONS = {
         "mark_attendance", "get_class_attendance", "get_any_attendance", "get_class_students",
         "get_class_subjects", "get_class_timetable", "get_class_assignments",
         "get_class_exams", "get_student_academic_info",
-        "escalate_to_management",
+        "escalate_to_management", "add_calendar_item",
     },
     "principal": {
-        "get_school_analytics", "get_any_attendance", "get_management_overview",
+        "get_school_analytics", "get_any_attendance", "get_management_overview", "add_calendar_item",
     },
 }
 

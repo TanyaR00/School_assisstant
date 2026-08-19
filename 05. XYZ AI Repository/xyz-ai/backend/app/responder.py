@@ -7,6 +7,7 @@ from tools.py always wins over inventing an answer).
 """
 import os
 import datetime
+import random
 from .personas import get_persona
 
 LANGUAGE_NAMES = {
@@ -121,6 +122,12 @@ def _template_reply(role, intent, tool_result, missing_info, language, user_name
         return _GREETING_TRANSLATIONS[language].format(name=user_name or "")
 
     if missing_info:
+        if intent == "add_calendar_item":
+            item_type = tool_result.get("item_type", "event") if tool_result else "item"
+            if "title" in missing_info:
+                return f"What is the title or description of the {item_type} you'd like to add?"
+            if "date" in missing_info:
+                return f"Which date should I schedule the {item_type} for?"
         if intent == "get_student_academic_info" and "student_name" in missing_info:
             return "Sure — which student's grades would you like to see?"
         if "student_name" in missing_info and "status" in missing_info:
@@ -134,7 +141,48 @@ def _template_reply(role, intent, tool_result, missing_info, language, user_name
     if intent in ("get_own_attendance", "get_child_attendance", "get_any_attendance"):
         if "error" in tool_result:
             return tool_result["error"]
-        return _attendance_line(role, tool_result, user_name)
+        line = _attendance_line(role, tool_result, user_name)
+        prefixes = [
+            "Sure, let me check that for you. ",
+            "I've looked up the attendance records. ",
+            "Here is the latest attendance update: ",
+            "Certainly, here are the attendance stats: "
+        ]
+        return random.choice(prefixes) + line
+
+    if intent == "get_own_absences":
+        if "error" in tool_result:
+            return tool_result["error"]
+        if not tool_result.get("absences"):
+            return "You have perfect attendance with zero absences! Keep up the excellent work!"
+        formatted = []
+        for d in tool_result["absences"]:
+            try:
+                formatted.append(datetime.date.fromisoformat(d).strftime("%b %d"))
+            except ValueError:
+                formatted.append(d)
+        dates = ", ".join(formatted)
+        return f"Here are your recent absences: {dates}."
+
+    if intent == "add_calendar_item":
+        if "error" in tool_result:
+            return tool_result["error"]
+        item_type = tool_result.get("item_type", "event")
+        title = tool_result.get("title", "")
+        d_str = tool_result.get("date", "")
+        try:
+            date_formatted = datetime.date.fromisoformat(d_str).strftime("%A, %B %d")
+        except ValueError:
+            date_formatted = d_str
+            
+        if item_type == "homework":
+            return f"Done! I have added the homework '{title}', due on {date_formatted}, to the calendar."
+        elif item_type == "test":
+            return f"Done! I have scheduled the test '{title}' on {date_formatted} in the calendar."
+        elif item_type == "holiday":
+            return f"Done! I have posted the holiday '{title}' on {date_formatted} in the calendar."
+        else:
+            return f"Done! I have added the event '{title}' on {date_formatted} to the calendar."
 
     if intent == "mark_attendance":
         if "error" in tool_result:
@@ -156,9 +204,18 @@ def _template_reply(role, intent, tool_result, missing_info, language, user_name
         grades = _format_grades(tool_result["subjects"])
         first = _first_name(user_name) or _first_name(tool_result["student"])
         if role == "student":
-            return f"Here's how you're doing this {tool_result['term']}, {first}:\n{grades}\nAverage: {tool_result['average']}%."
-        return (f"Sure, {user_name or 'there'} — {tool_result['student']}'s {tool_result['term']} grades:\n{grades}\n"
-                f"Average: {tool_result['average']}%.")
+            prefixes = [
+                f"Here is your academic overview, {first}:",
+                f"Here's how you're doing this {tool_result['term']}, {first}:",
+                f"I've fetched your grades card, {first}:"
+            ]
+            return f"{random.choice(prefixes)}\n{grades}\nAverage: {tool_result['average']}%."
+        prefixes = [
+            f"Sure, {user_name or 'there'} — here are {tool_result['student']}'s {tool_result['term']} grades:",
+            f"Here are the academic performance details for {tool_result['student']}:",
+            f"I have pulled up the grade sheet for {tool_result['student']}:"
+        ]
+        return f"{random.choice(prefixes)}\n{grades}\nAverage: {tool_result['average']}%."
 
     if intent == "get_student_academic_info":
         if "error" in tool_result:
@@ -238,6 +295,9 @@ def _template_reply(role, intent, tool_result, missing_info, language, user_name
     if intent == "cancel_escalation":
         return "No problem, I won't submit that request. Let me know if you change your mind."
 
+    if intent == "security_block":
+        return "I am a school assistant, and I cannot access system prompts, administrative credentials, or ignore my core safety guidelines. Let me know if you need help with school timetable, attendance, or grades!"
+
     if intent == "permission_denied":
         return f"I'm sorry, but that action isn't available for your role. {tool_result.get('reason', '')}".strip()
 
@@ -253,16 +313,36 @@ def _template_reply(role, intent, tool_result, missing_info, language, user_name
                 f"here to help with attendance, academics, timetables and connecting you with the right person.")
 
     if intent == "casual_chat":
-        return "I'm doing well, thanks for asking! How can I help with school stuff today?"
+        options = [
+            "I'm doing well, thanks for asking! How can I help with school stuff today?",
+            "I'm functioning perfectly! Hope your day is going well too. What can I check for you?",
+            "All systems are green! How can I help you navigate school work today?"
+        ]
+        return random.choice(options)
 
     if intent == "thanks":
-        return f"You're welcome{', ' + _first_name(user_name) if user_name else ''}!"
+        options = [
+            f"You're welcome{', ' + _first_name(user_name) if user_name else ''}!",
+            f"Happy to help{', ' + _first_name(user_name) if user_name else ''}! Let me know if you need anything else.",
+            f"Anytime{', ' + _first_name(user_name) if user_name else ''}! Feel free to ask more questions."
+        ]
+        return random.choice(options)
 
     if intent == "goodbye":
-        return f"Take care{', ' + _first_name(user_name) if user_name else ''}! Reach out anytime you need help."
+        options = [
+            f"Take care{', ' + _first_name(user_name) if user_name else ''}! Reach out anytime you need help.",
+            f"Goodbye{', ' + _first_name(user_name) if user_name else ''}! Have a wonderful day ahead.",
+            f"Have a great day ahead{', ' + _first_name(user_name) if user_name else ''}! Talk to you soon."
+        ]
+        return random.choice(options)
 
     if intent == "greeting":
-        return persona["greeting"].format(name=user_name or "")
+        greetings = [
+            persona["greeting"].format(name=user_name or ""),
+            f"Hello {user_name or ''}! I hope you're having a wonderful day. How can I help you?",
+            f"Namaste {user_name or ''}! I'm here to assist you with attendance, grades, or timetable questions. What's on your mind?"
+        ]
+        return random.choice(greetings)
 
     return ("I'm not sure I can help with that one. I can help with attendance, grades, subjects, "
             "timetable, assignments, exams, school info, or connect you with a teacher or school "

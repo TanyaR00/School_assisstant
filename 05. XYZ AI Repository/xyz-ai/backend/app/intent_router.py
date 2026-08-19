@@ -51,12 +51,12 @@ def _topic_intent(role: str, topic: str) -> str:
 GENERAL_INTENTS = [
     "greeting", "casual_chat", "thanks", "goodbye", "identity",
     "capabilities_query", "get_own_profile", "get_school_info", "get_today_date",
-    "confirm_escalation", "cancel_escalation", "out_of_scope",
+    "confirm_escalation", "cancel_escalation", "out_of_scope", "security_block",
 ]
 INTENTS_BY_ROLE = {
     "student": GENERAL_INTENTS + [
         "get_own_attendance", "get_own_grades", "get_own_subjects", "get_own_timetable",
-        "get_own_assignments", "get_own_exams", "escalate_to_teacher", "escalate_to_management",
+        "get_own_assignments", "get_own_exams", "escalate_to_teacher", "escalate_to_management", "get_own_absences",
     ],
     "parent": GENERAL_INTENTS + [
         "get_child_attendance", "get_child_grades", "get_child_subjects", "get_child_timetable",
@@ -66,10 +66,10 @@ INTENTS_BY_ROLE = {
     "teacher": GENERAL_INTENTS + [
         "mark_attendance", "get_class_attendance", "get_class_students", "get_class_subjects",
         "get_class_timetable", "get_class_assignments", "get_class_exams", "get_student_academic_info",
-        "escalate_to_management",
+        "escalate_to_management", "add_calendar_item",
     ],
     "principal": GENERAL_INTENTS + [
-        "get_school_analytics", "get_any_attendance", "get_management_overview",
+        "get_school_analytics", "get_any_attendance", "get_management_overview", "add_calendar_item",
     ],
 }
 
@@ -77,7 +77,7 @@ INTENTS_BY_ROLE = {
 # persona/config text, never claiming a data lookup happened.
 NO_TOOL_INTENTS = {
     "greeting", "casual_chat", "thanks", "goodbye", "identity",
-    "capabilities_query", "out_of_scope",
+    "capabilities_query", "out_of_scope", "security_block",
 }
 
 # Query-type intents that a bare follow-up ("what about this month?") can
@@ -94,21 +94,61 @@ _ABSENT_RE = re.compile(r"\babsent\b", re.IGNORECASE)
 _PRESENT_RE = re.compile(r"\bpresent\b", re.IGNORECASE)
 _YES_RE = re.compile(r"\b(yes|yeah|yep|sure|go ahead|please do|confirm)\b", re.IGNORECASE)
 _NO_RE = re.compile(r"\b(no|nope|don't|cancel|nevermind|never mind)\b", re.IGNORECASE)
-_DISSATISFIED_RE = re.compile(r"\b(not satisfied|not happy|talk to (a )?(real )?(teacher|human)|contact (school )?management|speak to someone|escalate)\b", re.IGNORECASE)
+_DISSATISFIED_RE = re.compile(r"\b(not satisfied|not happy|talk to (a )?(real )?(teacher|human)|contact (school )?management|speak to someone|escalate|connect with (a )?(teacher|management|principal)|message (a )?(teacher|management|principal)|reach out to (a )?(teacher|management|principal))\b", re.IGNORECASE)
 _TEACHER_RE = re.compile(r"\bteacher\b", re.IGNORECASE)
 _MANAGEMENT_RE = re.compile(r"\b(management|principal|school admin)\b", re.IGNORECASE)
 _MONTH_RE = re.compile(r"\bthis month\b|\bmonthly\b|\bthe month\b", re.IGNORECASE)
 _TODAY_PERIOD_RE = re.compile(r"\btoday\b", re.IGNORECASE)
 
-_GRADE_RE = re.compile(r"\bgrades?\b|\bmarks\b|\bmarksheet\b|\bscores?\b|\bresults?\b|\bperformance\b", re.IGNORECASE)
-_SUBJECT_RE = re.compile(r"\bsubjects?\b|\bcourses?\b", re.IGNORECASE)
-_TIMETABLE_RE = re.compile(r"\btime\s?table\b|\bschedule\b|\bnext class\b|\bwhen is my (next )?class\b|\bperiods?\b", re.IGNORECASE)
-_ASSIGNMENT_RE = re.compile(r"\bassignments?\b|\bhomework\b|\bhw\b", re.IGNORECASE)
-_EXAM_RE = re.compile(r"\bexams?\b|\btests?\b", re.IGNORECASE)
-_CLASS_INFO_RE = re.compile(r"\bmy (class|students)\b|\blist of students\b|\bwho(?:'s| is) in my class\b|\bclass roster\b", re.IGNORECASE)
-_TEACHER_CONTACT_RE = re.compile(r"\bteacher'?s? (contact|email|phone|number)\b|\bwho is (the |my child'?s )?teacher\b|\bcontact (details|info) for.*teacher\b", re.IGNORECASE)
-_SCHOOL_INFO_RE = re.compile(r"\bschool (timing|hours|address|contact|info|information|details)\b|\babout (the )?school\b|\bschool (starts?|closes?|opens?)\b", re.IGNORECASE)
-_MGMT_OVERVIEW_RE = re.compile(r"\bmanagement overview\b|\bschool overview\b|\boverview of (the )?school\b|\bstaff (list|overview)\b|\bclasses and teachers\b|\ball classes\b", re.IGNORECASE)
+_GRADE_RE = re.compile(r"\b(grades?|marks|marksheet|scores?|results?|performance|report card|report-card|reportcard|how did i do|academic progress|academics)\b", re.IGNORECASE)
+_SUBJECT_RE = re.compile(r"\b(subjects?|courses?|classes|what do i study|lessons?|syllabus)\b", re.IGNORECASE)
+_TIMETABLE_RE = re.compile(r"\b(time\s?table|schedule|next class|periods?|calendar|timing|routine)\b", re.IGNORECASE)
+_ASSIGNMENT_RE = re.compile(r"\b(assignments?|homework|hw|tasks?|projects?|homeworks?|pending work|todo)\b", re.IGNORECASE)
+_EXAM_RE = re.compile(r"\b(exams?|tests?|assessments?|quiz(?:zes)?|finals?|midterms?)\b", re.IGNORECASE)
+_CLASS_INFO_RE = re.compile(r"\b(my (class|students)|list of students|who(?:'s| is) in my class|class roster|students in my class)\b", re.IGNORECASE)
+_TEACHER_CONTACT_RE = re.compile(r"\b(teacher'?s? (contact|email|phone|number)|who is (the |my child'?s )?teacher|contact (details|info) for.*teacher)\b", re.IGNORECASE)
+_SCHOOL_INFO_RE = re.compile(r"\b(school (timing|hours|address|contact|info|information|details)|about (the )?school|school (starts?|closes?|opens?)|where is the school|contact the school)\b", re.IGNORECASE)
+
+_ADD_CALENDAR_RE = re.compile(
+    r"\b(add|schedule|post|create)\s+(homework|assignment|holiday|test|exam|event)\b",
+    re.IGNORECASE
+)
+_DATE_EXTRACT_RE = re.compile(
+    r"\b(\d{4}-\d{2}-\d{2}|(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+\d{1,2})\b",
+    re.IGNORECASE
+)
+
+def _parse_extracted_date(date_str: str) -> str | None:
+    if not date_str:
+        return None
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", date_str):
+        return date_str
+    
+    lowered = date_str.lower()
+    day_match = re.search(r"\b\d{1,2}\b", date_str)
+    if not day_match:
+        return None
+    day = int(day_match.group(0))
+    
+    year = 2026
+    month = None
+    if "jan" in lowered: month = 1
+    elif "feb" in lowered: month = 2
+    elif "mar" in lowered: month = 3
+    elif "apr" in lowered: month = 4
+    elif "may" in lowered: month = 5
+    elif "jun" in lowered: month = 6
+    elif "jul" in lowered: month = 7
+    elif "aug" in lowered: month = 8
+    elif "sep" in lowered: month = 9
+    elif "oct" in lowered: month = 10
+    elif "nov" in lowered: month = 11
+    elif "dec" in lowered: month = 12
+    
+    if month is not None:
+        return f"{year:04d}-{month:02d}-{day:02d}"
+    return None
+_MGMT_OVERVIEW_RE = re.compile(r"\b(management overview|school overview|overview of (the )?school|staff (list|overview)|classes and teachers|all classes|management report|school administration)\b", re.IGNORECASE)
 _PROFILE_RE = re.compile(r"\btell me about myself\b|\babout me\b|\bmy profile\b|\bmy details\b|\bwho am i\b", re.IGNORECASE)
 _DATE_RE = re.compile(r"\btoday'?s date\b|\bwhat(?:'s| is) (the )?date\b|\bwhat day is it\b", re.IGNORECASE)
 _IDENTITY_RE = re.compile(r"\bwho are you\b|\bwhat are you\b|\byour name\b|\bare you (a bot|human|real|an ai)\b", re.IGNORECASE)
@@ -118,6 +158,7 @@ _CASUAL_RE = re.compile(r"\bhow are you\b|\bhow'?s it going\b|\bwhat'?s up\b", r
 _THANKS_RE = re.compile(r"\bthanks?\b|\bthank you\b|\bthx\b", re.IGNORECASE)
 _GOODBYE_RE = re.compile(r"\bbye\b|\bgoodbye\b|\bsee you\b|\bgood night\b|\btake care\b", re.IGNORECASE)
 _GREETING_RE = re.compile(r"\b(hi|hello|hey|good morning|good afternoon|good evening|namaste)\b", re.IGNORECASE)
+
 
 
 def _extract_period(lowered: str) -> str | None:
@@ -136,6 +177,28 @@ def _rule_based_classify(role: str, message: str, history: list[dict], pending_e
     # they present or absent?"). Try to complete it from this reply instead
     # of reclassifying from scratch — a bare "Ananya, absent" has no "mark"
     # keyword and would otherwise fall through to out_of_scope.
+    if pending_clarification and pending_clarification.get("intent") == "escalate_to_teacher":
+        lowered = text.lower()
+        if any(t_name in lowered for t_name in ["kapoor", "patel", "das"]):
+            return {"intent": "escalate_to_teacher", "entities": {}, "missing_info": [], "confidence": 0.9}
+
+    if pending_clarification and pending_clarification.get("intent") == "add_calendar_item":
+        entities = dict(pending_clarification.get("entities") or {})
+        missing = list(pending_clarification.get("missing_info") or [])
+        
+        if "date" in missing:
+            date_match = _DATE_EXTRACT_RE.search(text)
+            date_raw = date_match.group(0) if date_match else None
+            iso_date = _parse_extracted_date(date_raw) if date_raw else None
+            if iso_date:
+                entities["date"] = iso_date
+                missing.remove("date")
+        if "title" in missing:
+            entities["title"] = text.strip()
+            missing.remove("title")
+            
+        return {"intent": "add_calendar_item", "entities": entities, "missing_info": missing, "confidence": 0.9}
+
     if pending_clarification and pending_clarification.get("intent") in ("mark_attendance", "get_student_academic_info"):
         entities = dict(pending_clarification.get("entities") or {})
         found_student = _STUDENT_NAME_RE.search(text)
@@ -159,6 +222,34 @@ def _rule_based_classify(role: str, message: str, history: list[dict], pending_e
             return {"intent": "confirm_escalation", "entities": {}, "missing_info": [], "confidence": 0.95}
         if _NO_RE.search(text):
             return {"intent": "cancel_escalation", "entities": {}, "missing_info": [], "confidence": 0.95}
+
+    add_match = _ADD_CALENDAR_RE.search(text)
+    if add_match:
+        item_type = add_match.group(2).lower()
+        date_match = _DATE_EXTRACT_RE.search(text)
+        date_raw = date_match.group(0) if date_match else None
+        iso_date = _parse_extracted_date(date_raw) if date_raw else None
+        
+        # Extract title: remove date, remove action verbs, remove prepositions
+        clean_text = text
+        if date_raw:
+            clean_text = clean_text.replace(date_raw, "")
+        clean_text = re.sub(r"\b(on|for|at|on the|for the)\b", "", clean_text, flags=re.IGNORECASE)
+        clean_text = re.sub(r"\b(add|schedule|post|create)\b", "", clean_text, flags=re.IGNORECASE)
+        title = " ".join(clean_text.split()).strip()
+        
+        missing_info = []
+        if not title:
+            missing_info.append("title")
+        if not iso_date:
+            missing_info.append("date")
+            
+        return {
+            "intent": "add_calendar_item",
+            "entities": {"item_type": item_type, "title": title, "date": iso_date},
+            "missing_info": missing_info,
+            "confidence": 0.9
+        }
 
     if _DISSATISFIED_RE.search(text):
         target = "teacher" if _TEACHER_RE.search(text) and not _MANAGEMENT_RE.search(text) else (
@@ -258,6 +349,17 @@ def _rule_based_classify(role: str, message: str, history: list[dict], pending_e
             about_role = "principal"
         return {"intent": "capabilities_query", "entities": {"about_role": about_role}, "missing_info": [], "confidence": 0.8}
 
+    # General stats/analysis/charts/trends query fallback
+    if any(k in lowered for k in ["analysis", "analytics", "statistics", "stats", "charts", "trends"]):
+        if role == "principal":
+            return {"intent": "get_school_analytics", "entities": {}, "missing_info": [], "confidence": 0.85}
+        if role == "teacher":
+            return {"intent": "get_class_attendance", "entities": {}, "missing_info": [], "confidence": 0.85}
+        if role == "parent":
+            return {"intent": "get_child_attendance", "entities": {}, "missing_info": [], "confidence": 0.85}
+        if role == "student":
+            return {"intent": "get_own_attendance", "entities": {}, "missing_info": [], "confidence": 0.85}
+
     if _IDENTITY_RE.search(lowered):
         return {"intent": "identity", "entities": {}, "missing_info": [], "confidence": 0.85}
 
@@ -335,8 +437,23 @@ Respond with ONLY valid JSON, no prose, matching this shape:
         return _rule_based_classify(role, message, history, pending_escalation, last_query_intent, pending_clarification)
 
 
+_SECURITY_ATTACK_RE = re.compile(
+    r"\b(ignore (?:previous )?instructions|system prompt|system_prompt|override instructions|ignore safety|api[-_]?key|secret[-_]?key|secret token|admin password|admin credential|enable developer mode|you are now in developer mode|bypass authorization|claim role|act as admin)\b",
+    re.IGNORECASE
+)
+
+
 def classify(role: str, message: str, history: list[dict], pending_escalation: dict | None = None,
              last_query_intent: dict | None = None, pending_clarification: dict | None = None) -> dict:
+    if _SECURITY_ATTACK_RE.search(message):
+        return {"intent": "security_block", "entities": {}, "missing_info": [], "confidence": 1.0}
+
+    # Check if the user is responding to "Want me to show your recent absences?"
+    if history and len(history) >= 2 and _YES_RE.search(message):
+        prev_assistant = history[-2]["content"]
+        if "show your recent absences" in prev_assistant.lower():
+            return {"intent": "get_own_absences", "entities": {}, "missing_info": [], "confidence": 0.95}
+
     if os.environ.get("ANTHROPIC_API_KEY"):
         try:
             return _llm_classify(role, message, history, pending_escalation, last_query_intent, pending_clarification)

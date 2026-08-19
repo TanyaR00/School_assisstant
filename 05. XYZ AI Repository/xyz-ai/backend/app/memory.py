@@ -24,8 +24,8 @@ def add_turn(session_id: str, role: str, content: str):
         _sessions[session_id] = _sessions[session_id][-MAX_TURNS * 2:]
 
 
-def set_pending_escalation(session_id: str, target: str, context: str):
-    _pending_escalation[session_id] = {"target": target, "context": context}
+def set_pending_escalation(session_id: str, target: str, context: str, target_teacher_id: str = None):
+    _pending_escalation[session_id] = {"target": target, "context": context, "target_teacher_id": target_teacher_id}
 
 
 def pop_pending_escalation(session_id: str):

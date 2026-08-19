@@ -19,7 +19,7 @@ try:
 except ImportError:
     pass
 
-from . import db, tools, memory, intent_router, responder
+from . import db, tools, memory, intent_router, responder, translator
 from .auth import issue_token, get_identity, Identity
 from .permissions import authorize, PermissionDenied
 from .personas import get_persona
@@ -75,6 +75,31 @@ def api_languages():
     return responder.LANGUAGE_NAMES
 
 
+class BatchTranslateRequest(BaseModel):
+    texts: list[str]
+    target_lang: str
+
+
+@app.post("/api/translate/batch")
+def api_translate_batch(req: BatchTranslateRequest):
+    if req.target_lang == "en":
+        return {"translated": req.texts}
+    # Translate all strings batch-wise using the cache-supported translation engine
+    translated = [translator.translate_from_english(t, req.target_lang) for t in req.texts]
+    return {"translated": translated}
+
+
+def _detect_teacher(message: str) -> tuple[str, str] | tuple[None, None]:
+    lowered = message.lower()
+    if "kapoor" in lowered:
+        return "user_teacher_1", "Ms. Kapoor"
+    if "patel" in lowered:
+        return "user_teacher_2", "Mr. Patel"
+    if "das" in lowered:
+        return "user_teacher_3", "Ms. Das"
+    return None, None
+
+
 # ---------- Core chat pipeline ----------
 
 @app.post("/api/chat")
@@ -83,10 +108,18 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
     history = memory.get_history(session_id)
     memory.add_turn(session_id, "user", req.message)
 
+    llm_active = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    
+    # Translate input from target language to English for rule-based parsing
+    if not llm_active and req.language != "en":
+        classified_message = translator.translate_to_english(req.message, req.language)
+    else:
+        classified_message = req.message
+
     pending = memory.peek_pending_escalation(session_id)
     last_query_intent = memory.get_last_query_intent(session_id)
     pending_clarification = memory.peek_pending_clarification(session_id)
-    classification = intent_router.classify(identity.role, req.message, history, pending, last_query_intent, pending_clarification)
+    classification = intent_router.classify(identity.role, classified_message, history, pending, last_query_intent, pending_clarification)
     intent = classification.get("intent", "out_of_scope")
     entities = classification.get("entities", {}) or {}
     missing_info = classification.get("missing_info", []) or []
@@ -101,15 +134,19 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
     tool_result = {}
 
     def reply_with(intent_for_reply, result, missing=None):
-        return responder.generate_reply(
-            identity.role, intent_for_reply, result, missing or [], req.language, history, req.message, identity.name,
+        reply = responder.generate_reply(
+            identity.role, intent_for_reply, result, missing or [], req.language, history, classified_message, identity.name,
         )
+        # Translate the response back to the target language
+        if not llm_active and req.language != "en":
+            return translator.translate_from_english(reply, req.language)
+        return reply
 
     # --- Escalation confirm/cancel flow (stateful, two-step) ---
     if intent == "confirm_escalation":
         pending = memory.pop_pending_escalation(session_id)
         if pending:
-            tool_result = tools.submit_escalation(identity, pending["target"], pending["context"])
+            tool_result = tools.submit_escalation(identity, pending["target"], pending["context"], pending.get("target_teacher_id"))
         reply = reply_with(intent, tool_result)
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False}
@@ -129,15 +166,33 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
             memory.add_turn(session_id, "assistant", reply)
             return {"reply": reply, "intent": intent, "denied": True}
 
-        memory.set_pending_escalation(session_id, target, req.message)
-        reply = reply_with(intent, {})
+        teacher_id, teacher_name = None, None
+        if target == "teacher":
+            teacher_id, teacher_name = _detect_teacher(classified_message)
+            if not teacher_id:
+                reply = ("Which teacher would you like to connect with? I can request a call or send "
+                         "a message to Ms. Kapoor, Mr. Patel, or Ms. Das. Please reply with their name.")
+                if req.language != "en":
+                    reply = translator.translate_from_english(reply, req.language)
+                memory.add_turn(session_id, "assistant", reply)
+                memory.set_pending_clarification(session_id, "escalate_to_teacher", {}, ["teacher_name"])
+                return {"reply": reply, "intent": intent, "denied": False, "missing_info": ["teacher_name"]}
+
+        memory.set_pending_escalation(session_id, target, req.message, teacher_id)
+        if target == "teacher":
+            reply = f"Of course. I can connect you with {teacher_name}. Would you like me to request a call now?"
+        else:
+            reply = "Of course. I can connect you with school management. Would you like me to request a call now?"
+        
+        if req.language != "en":
+            reply = translator.translate_from_english(reply, req.language)
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False}
 
     # --- Missing info -> ask for clarification, no tool call yet ---
     if missing_info:
         memory.set_pending_clarification(session_id, intent, entities, missing_info)
-        reply = reply_with(intent, {}, missing_info)
+        reply = reply_with(intent, entities, missing_info)
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False, "missing_info": missing_info}
 
@@ -160,6 +215,8 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
     tool_fn = tools.TOOL_MAP.get(intent)
     if not tool_fn:
         reply = "I understood what you're asking, but I don't have a way to do that yet."
+        if not llm_active and req.language != "en":
+            reply = translator.translate_from_english(reply, req.language)
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False}
 
@@ -313,9 +370,51 @@ def api_dashboard_roster(identity: Identity = Depends(get_identity)):
     raise HTTPException(status_code=404, detail="Not available")
 
 
+@app.get("/api/dashboard/calendar-events")
+def api_dashboard_calendar_events(identity: Identity = Depends(get_identity)):
+    return {"events": db.get_calendar_events()}
+
+
 @app.get("/api/dashboard/teacher-contact")
 def api_dashboard_teacher_contact(identity: Identity = Depends(get_identity)):
     return _run_tool(identity, "get_teacher_contact")
+
+
+@app.get("/api/dashboard/escalations")
+def api_dashboard_escalations(identity: Identity = Depends(get_identity)):
+    if identity.role != "teacher" and identity.role != "principal":
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    with db.get_conn() as conn:
+        if identity.role == "teacher":
+            rows = conn.execute(
+                "SELECT e.id, e.context, e.created_at, e.status, u.name AS student_name, u.role AS student_role "
+                "FROM escalations e "
+                "JOIN users u ON u.id = e.from_user_id "
+                "WHERE e.target = 'teacher' AND (e.target_teacher_id = ? OR e.target_teacher_id IS NULL) "
+                "ORDER BY e.created_at DESC",
+                (identity.user_id,)
+            ).fetchall()
+        else: # principal
+            rows = conn.execute(
+                "SELECT e.id, e.context, e.created_at, e.status, u.name AS student_name, u.role AS student_role "
+                "FROM escalations e "
+                "JOIN users u ON u.id = e.from_user_id "
+                "WHERE e.target = 'management' "
+                "ORDER BY e.created_at DESC"
+            ).fetchall()
+            
+    return {"escalations": [dict(r) for r in rows]}
+
+
+@app.post("/api/dashboard/escalations/{esc_id}/resolve")
+def api_resolve_escalation(esc_id: str, identity: Identity = Depends(get_identity)):
+    if identity.role != "teacher" and identity.role != "principal":
+        raise HTTPException(status_code=403, detail="Unauthorized")
+    
+    with db.get_conn() as conn:
+        conn.execute("UPDATE escalations SET status = 'resolved' WHERE id = ?", (esc_id,))
+    return {"ok": True}
 
 
 # ---------- Serve the frontend (single-container demo) ----------
