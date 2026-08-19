@@ -110,7 +110,7 @@ _TEACHER_CONTACT_RE = re.compile(r"\b(teacher'?s? (contact|email|phone|number)|w
 _SCHOOL_INFO_RE = re.compile(r"\b(school (timing|hours|address|contact|info|information|details)|about (the )?school|school (starts?|closes?|opens?)|where is the school|contact the school)\b", re.IGNORECASE)
 
 _ADD_CALENDAR_RE = re.compile(
-    r"\b(add|schedule|post|create)\s+(homework|assignment|holiday|test|exam|event)\b",
+    r"\b(add|schedule|post|create)\b.*?\b(homework|assignment|holiday|test|exam|event)\b",
     re.IGNORECASE
 )
 _DATE_EXTRACT_RE = re.compile(
@@ -204,7 +204,7 @@ def _rule_based_classify(role: str, message: str, history: list[dict], pending_e
                 entities["date"] = iso_date
                 missing.remove("date")
         if "title" in missing:
-            entities["title"] = text.strip()
+            entities["title"] = re.sub(r'["\']', '', text.strip())
             missing.remove("title")
             
         return {"intent": "add_calendar_item", "entities": entities, "missing_info": missing, "confidence": 0.9}
@@ -241,11 +241,12 @@ def _rule_based_classify(role: str, message: str, history: list[dict], pending_e
         # Extract title: remove action verbs, remove prepositions
         clean_text = text
         clean_text = re.sub(r"\b(on|for|at|on the|for the)\b", "", clean_text, flags=re.IGNORECASE)
-        clean_text = re.sub(r"\b(add|schedule|post|create)\b", "", clean_text, flags=re.IGNORECASE)
+        clean_text = re.sub(r"\b(add|schedule|post|create|calendar)\b", "", clean_text, flags=re.IGNORECASE)
+        clean_text = re.sub(r'["\']', '', clean_text)
         title = " ".join(clean_text.split()).strip()
         
         missing_info = []
-        if not title:
+        if not title or title.lower() == item_type:
             missing_info.append("title")
         if not iso_date:
             missing_info.append("date")
