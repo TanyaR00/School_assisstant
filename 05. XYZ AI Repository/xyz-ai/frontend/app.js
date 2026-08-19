@@ -1335,11 +1335,15 @@ async function sendMessage(text) {
   }
 
   const data = await res.json();
-  const tag = TOOL_LABELS[data.intent] || null;
+  let tag = TOOL_LABELS[data.intent] || null;
+  if (data.missing_info && data.missing_info.length > 0) {
+      tag = null; // Don't show success badges if we are clarifying
+  }
+  
   addMessage("assistant", data.reply, { denied: data.denied, tag, intent: data.intent, toolResult: data.tool_result });
   speak(data.reply);
 
-  if (data.intent === "add_calendar_item" && !data.denied) {
+  if (data.intent === "add_calendar_item" && !data.denied && (!data.missing_info || data.missing_info.length === 0)) {
     loadGlance();
   }
 

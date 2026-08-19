@@ -121,29 +121,41 @@ _DATE_EXTRACT_RE = re.compile(
 def _parse_extracted_date(date_str: str) -> str | None:
     if not date_str:
         return None
-    if re.match(r"^\d{4}-\d{2}-\d{2}$", date_str):
-        return date_str
     
-    lowered = date_str.lower()
-    day_match = re.search(r"\b\d{1,2}\b", date_str)
+    # Clean up ordinals like "20th" -> "20"
+    clean_date = re.sub(r"(\d+)(st|nd|rd|th)", r"\1", date_str.lower())
+
+    if re.search(r"\b\d{4}-\d{2}-\d{2}\b", clean_date):
+        match = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", clean_date)
+        return match.group(1)
+        
+    # match DD/MM/YYYY
+    dmy_match = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", clean_date)
+    if dmy_match:
+        return f"{int(dmy_match.group(3)):04d}-{int(dmy_match.group(2)):02d}-{int(dmy_match.group(1)):02d}"
+    
+    day_match = re.search(r"\b\d{1,2}\b", clean_date)
     if not day_match:
         return None
     day = int(day_match.group(0))
     
     year = 2026
     month = None
-    if "jan" in lowered: month = 1
-    elif "feb" in lowered: month = 2
-    elif "mar" in lowered: month = 3
-    elif "apr" in lowered: month = 4
-    elif "may" in lowered: month = 5
-    elif "jun" in lowered: month = 6
-    elif "jul" in lowered: month = 7
-    elif "aug" in lowered: month = 8
-    elif "sep" in lowered: month = 9
-    elif "oct" in lowered: month = 10
-    elif "nov" in lowered: month = 11
-    elif "dec" in lowered: month = 12
+    if "jan" in clean_date: month = 1
+    elif "feb" in clean_date: month = 2
+    elif "mar" in clean_date: month = 3
+    elif "apr" in clean_date: month = 4
+    elif "may" in clean_date: month = 5
+    elif "jun" in clean_date: month = 6
+    elif "jul" in clean_date: month = 7
+    elif "aug" in clean_date: month = 8
+    elif "sep" in clean_date: month = 9
+    elif "oct" in clean_date: month = 10
+    elif "nov" in clean_date: month = 11
+    elif "dec" in clean_date: month = 12
+    else:
+        # Default to August if no month is explicitly named
+        month = 8
     
     if month is not None:
         return f"{year:04d}-{month:02d}-{day:02d}"
@@ -187,9 +199,7 @@ def _rule_based_classify(role: str, message: str, history: list[dict], pending_e
         missing = list(pending_clarification.get("missing_info") or [])
         
         if "date" in missing:
-            date_match = _DATE_EXTRACT_RE.search(text)
-            date_raw = date_match.group(0) if date_match else None
-            iso_date = _parse_extracted_date(date_raw) if date_raw else None
+            iso_date = _parse_extracted_date(text)
             if iso_date:
                 entities["date"] = iso_date
                 missing.remove("date")
@@ -226,14 +236,10 @@ def _rule_based_classify(role: str, message: str, history: list[dict], pending_e
     add_match = _ADD_CALENDAR_RE.search(text)
     if add_match:
         item_type = add_match.group(2).lower()
-        date_match = _DATE_EXTRACT_RE.search(text)
-        date_raw = date_match.group(0) if date_match else None
-        iso_date = _parse_extracted_date(date_raw) if date_raw else None
+        iso_date = _parse_extracted_date(text)
         
-        # Extract title: remove date, remove action verbs, remove prepositions
+        # Extract title: remove action verbs, remove prepositions
         clean_text = text
-        if date_raw:
-            clean_text = clean_text.replace(date_raw, "")
         clean_text = re.sub(r"\b(on|for|at|on the|for the)\b", "", clean_text, flags=re.IGNORECASE)
         clean_text = re.sub(r"\b(add|schedule|post|create)\b", "", clean_text, flags=re.IGNORECASE)
         title = " ".join(clean_text.split()).strip()
