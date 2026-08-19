@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>XYZ AI — School Assistant</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%8F%AB</text></svg>" />
+<link rel="stylesheet" href="/static/style.css" />
+<script>
+  (function () {
+    var saved = localStorage.getItem("xyz-ai-theme");
+    var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+</script>
+</head>
+<body>
+
+<!-- ================= LANDING / SIGN-IN ================= -->
+<div id="landing-screen" class="landing">
+  <nav class="landing-nav">
+    <div class="brand"><span class="brand-mark">🏫</span> XYZ AI · School Assistant</div>
+    <div class="env-tag">Demo Environment</div>
+  </nav>
+  <div class="landing-body">
+    <div class="landing-hero">
+      <h1>School Assistant</h1>
+      <p class="lead">Your intelligent assistant for all school-related information and support — attendance, grades, timetable, assignments, and more, in your own language.</p>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">ℹ️</div>
+          <div><h3>Get information</h3><p>Attendance, grades, timetable, assignments and more.</p></div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">💬</div>
+          <div><h3>Talk naturally</h3><p>Chat in your language and get instant help.</p></div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">👥</div>
+          <div><h3>Role-based access</h3><p>Personalized information based on your role.</p></div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🛡️</div>
+          <div><h3>Secure &amp; safe</h3><p>Your data is protected — access is always authorized.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="signin-card">
+      <h2>Sign in</h2>
+      <p class="sub">Choose your account to continue</p>
+      <div id="user-list" class="user-list"></div>
+      <p class="hint">Demo sign-in — no password needed. A real deployment would connect to the school's identity provider.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP SHELL ================= -->
+<div id="app-screen" class="app-shell hidden">
+  <header class="topnav">
+    <div class="brand"><span class="brand-mark">🏫</span> XYZ AI · School Assistant</div>
+    <div class="topnav-links" id="topnav-links"></div>
+    <div class="topnav-right">
+      <select id="language-select" class="lang-select"></select>
+      <button id="theme-toggle" class="icon-btn" title="Toggle dark / light mode">🌙</button>
+      <button id="notif-btn" class="icon-btn" title="Notifications">🔔</button>
+      <div class="user-chip" id="user-chip">
+        <span class="avatar-badge" id="avatar-badge">🎒</span>
+        <span class="chip-text">
+          <span class="chip-name" id="user-name-label">—</span>
+          <span class="chip-role" id="role-chip">student</span>
+        </span>
+      </div>
+      <button id="logout-btn" class="icon-btn" title="Switch user">⇄</button>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <nav class="sidebar" id="sidebar"></nav>
+
+    <div class="main-scroll">
+
+      <!-- Assistant -->
+      <section id="page-assistant" class="page">
+        <div class="chat-column">
+          <div class="chat-column-header" id="chat-header">
+            <span class="avatar-badge" id="chat-avatar">🎒</span>
+            <div>
+              <div class="title" id="persona-title">Academic Assistant</div>
+              <div class="sub">● Online</div>
+            </div>
+          </div>
+          <div id="quick-actions" class="quick-actions hidden"></div>
+          <main id="messages" class="messages"></main>
+          <div id="typing-indicator" class="typing-indicator hidden"><span></span><span></span><span></span></div>
+          <div id="error-banner-slot"></div>
+          <div id="escalation-actions" class="escalation-actions hidden">
+            <button class="escalate-btn" data-target="teacher">👩‍🏫 Talk to Teacher</button>
+            <button class="escalate-btn" data-target="management">🏫 Contact School Management</button>
+          </div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" type="text" placeholder="Ask about attendance, grades, timetable…" autocomplete="off" />
+            <button id="mic-btn" type="button" class="icon-btn" title="Voice input">🎤</button>
+            <button type="submit" class="send-btn">Send</button>
+          </form>
+        </div>
+        <aside class="glance-panel" id="glance-panel">
+          <h3>At a Glance</h3>
+          <div id="glance-stats"></div>
+          <div class="glance-actions" id="glance-actions">
+            <h4>Quick Actions</h4>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Attendance -->
+      <section id="page-attendance" class="page">
+        <div class="page-header"><h2>Attendance Overview</h2><span class="page-note" id="attendance-note"></span></div>
+        <div class="stat-grid" id="attendance-stats"></div>
+        <div class="panel" id="attendance-chart-panel">
+          <h3>Attendance Trend</h3>
+          <div class="chart-wrap" id="attendance-chart"></div>
+        </div>
+        <div class="panel" id="attendance-table-panel">
+          <h3 id="attendance-table-title">This Week</h3>
+          <div id="attendance-table"></div>
+        </div>
+      </section>
+
+      <!-- Academics -->
+      <section id="page-academics" class="page">
+        <div class="page-header"><h2>Academics</h2></div>
+        <div id="academics-content"></div>
+      </section>
+
+      <!-- Timetable -->
+      <section id="page-timetable" class="page">
+        <div class="page-header"><h2>My Timetable</h2></div>
+        <div id="timetable-content"></div>
+        <div class="panel">💡 Note: Timetable is subject to change. Please check regularly.</div>
+      </section>
+
+      <!-- Assignments -->
+      <section id="page-assignments" class="page">
+        <div class="page-header"><h2>Assignments</h2></div>
+        <div id="assignments-content"></div>
+      </section>
+
+      <!-- Exams -->
+      <section id="page-exams" class="page">
+        <div class="page-header"><h2>Exams</h2></div>
+        <div id="exams-content"></div>
+      </section>
+
+      <!-- Teacher contact (parent) -->
+      <section id="page-teacher-contact" class="page">
+        <div class="page-header"><h2>Teacher Contact</h2></div>
+        <div id="teacher-contact-content"></div>
+      </section>
+
+      <!-- Roster / management overview -->
+      <section id="page-roster" class="page">
+        <div class="page-header"><h2 id="roster-title">Class Roster</h2></div>
+        <div id="roster-content"></div>
+      </section>
+
+      <!-- School info -->
+      <section id="page-school-info" class="page">
+        <div class="page-header"><h2>School Information</h2></div>
+        <div id="school-info-content"></div>
+      </section>
+
+      <!-- Help & support -->
+      <section id="page-help" class="page">
+        <div class="page-header"><h2>Help &amp; Support</h2></div>
+        <div class="help-grid">
+          <div class="help-card">
+            <h4>👩‍🏫 Talk to your teacher</h4>
+            <p>Ask a question, share a concern, or request a call. We'll only confirm once the request is actually submitted.</p>
+            <button class="glance-btn" data-help-escalate="teacher">Request a call with teacher</button>
+          </div>
+          <div class="help-card">
+            <h4>🏫 Contact school management</h4>
+            <p>For anything beyond your teacher's scope — admissions, fees, policy, escalations.</p>
+            <button class="glance-btn" data-help-escalate="management">Contact school management</button>
+          </div>
+          <div class="help-card">
+            <h4>💬 Ask the assistant</h4>
+            <p>Attendance, grades, timetable, assignments, exams — just ask, in your own words, in your own language.</p>
+            <button class="glance-btn" data-goto="assistant">Open Assistant</button>
+          </div>
+          <div class="help-card">
+            <h4>🔒 About your data</h4>
+            <p>Your role determines what you can see. Permissions are enforced by the server, never just by what the assistant says.</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

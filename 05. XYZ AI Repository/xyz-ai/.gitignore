@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+backend/xyz_ai.db
+.venv/
+venv/
+node_modules/
+.DS_Store
