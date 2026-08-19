@@ -87,13 +87,14 @@ def mark_attendance(identity, entities: dict) -> dict:
     if not student_name:
         raise ValueError("missing_student_name")
 
-    student = db.find_student_by_name(student_name)
+    # Scoped to the teacher's own class from the start — with 30 same-pool
+    # first names reused across classes, an unscoped lookup could silently
+    # resolve to a different class's student of the same first name and
+    # then get denied as "not in your class" even when the teacher's actual
+    # student (same first name, own class) genuinely exists.
+    student = db.find_student_by_name_in_class(student_name, identity.class_id)
     if not student:
         return {"error": f"No student named '{student_name}' found in your class."}
-
-    # Re-verify the student is actually in this teacher's class
-    if student["class_id"] != identity.class_id:
-        raise PermissionDenied(identity.role, "mark_attendance", "Student is not in your class.")
 
     with db.get_conn() as conn:
         conn.execute(
@@ -165,11 +166,16 @@ def get_any_attendance(identity, entities: dict) -> dict:
     student_name = entities.get("student_name")
     if not student_name:
         return {"error": "Please specify which student."}
-    student = db.find_student_by_name(student_name)
-    if not student:
-        return {"error": f"No student named '{student_name}' found."}
-    if identity.role == "teacher" and student["class_id"] != identity.class_id:
-        raise PermissionDenied(identity.role, "get_any_attendance", "Student is not in your class.")
+    if identity.role == "teacher":
+        # Scoped lookup — a teacher can never resolve to a same-named
+        # student in a different class in the first place.
+        student = db.find_student_by_name_in_class(student_name, identity.class_id)
+        if not student:
+            return {"error": f"No student named '{student_name}' found in your class."}
+    else:
+        student = db.find_student_by_name(student_name)
+        if not student:
+            return {"error": f"No student named '{student_name}' found."}
     period = entities.get("period")
     pct, present, total = _attendance_pct(student["id"], period)
     return {"student": student["name"], "attendance_pct": pct, "present_days": present, "total_days": total, "period": period}
@@ -206,11 +212,9 @@ def get_student_academic_info(identity, entities: dict) -> dict:
     student_name = entities.get("student_name")
     if not student_name:
         raise ValueError("missing_student_name")
-    student = db.find_student_by_name(student_name)
+    student = db.find_student_by_name_in_class(student_name, identity.class_id)
     if not student:
-        return {"error": f"No student named '{student_name}' found."}
-    if student["class_id"] != identity.class_id:
-        raise PermissionDenied(identity.role, "get_student_academic_info", "Student is not in your class.")
+        return {"error": f"No student named '{student_name}' found in your class."}
     grades = _grades_payload(student["id"])
     pct, present, total = _attendance_pct(student["id"])
     grades["attendance_pct"] = pct
@@ -415,6 +419,8 @@ def submit_escalation(identity, target: str, context: str, target_teacher_id: st
     ticket_id = f"ESC-{uuid.uuid4().hex[:8].upper()}"
     with db.get_conn() as conn:
         conn.execute(
+            "INSERT INTO escalations (id, from_user_id, role, target, target_teacher_id, context, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (ticket_id, identity.user_id, identity.role, target, target_teacher_id, context, datetime.utcnow().isoformat()),
         )
     return {"status": "submitted", "ticket_id": ticket_id, "target": target}

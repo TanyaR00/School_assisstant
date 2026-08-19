@@ -87,8 +87,25 @@ QUERY_INTENTS = {
     "get_class_attendance", "get_school_analytics",
 }
 
+# The mock dataset seeds 30 students per class from this same fixed
+# first-name pool (db.py's `first_names`), each paired with a different
+# surname per class — so "Rahul" alone is ambiguous across classes, but
+# still uniquely resolves within any one class. Capture the optional
+# trailing word too so a full "Rahul Verma" survives extraction whole,
+# while excluding common status/context words so "Mark Rahul absent"
+# doesn't swallow "absent" as a fake surname.
+_STUDENT_FIRST_NAMES = [
+    "Rahul", "Ananya", "Kabir", "Rohan", "Sneha", "Amit", "Pooja", "Vikram", "Neha", "Arjun",
+    "Priya", "Aditya", "Divya", "Ishaan", "Riya", "Sameer", "Tanvi", "Kunal", "Simran", "Yash",
+    "Aarav", "Dia", "Hrithik", "Kiara", "Manav", "Nidhi", "Parth", "Rhea", "Siddharth", "Tara",
+]
+_NON_SURNAME_WORDS = (
+    r"(?:absent|present|today|yesterday|tomorrow|mark|attendance|class|please|now|for|and|the|a|"
+    r"is|was|has|have|grades?|marks?|scores?|subjects?|timetable|schedule|assignments?|homework|exams?|tests?)"
+)
 _STUDENT_NAME_RE = re.compile(
-    r"\b(rahul(?: sharma)?|ananya(?: iyer)?|kabir(?: singh)?)\b", re.IGNORECASE
+    r"\b((?:" + "|".join(_STUDENT_FIRST_NAMES) + r")(?:\s+(?!" + _NON_SURNAME_WORDS + r"\b)[A-Za-z]+)?)\b",
+    re.IGNORECASE,
 )
 _ABSENT_RE = re.compile(r"\babsent\b", re.IGNORECASE)
 _PRESENT_RE = re.compile(r"\bpresent\b", re.IGNORECASE)

@@ -331,6 +331,20 @@ def find_student_by_name(name: str):
         return dict(row) if row else None
 
 
+def find_student_by_name_in_class(name: str, class_id: str):
+    """Same lookup as find_student_by_name, but scoped to one class. With
+    30 students per class drawn from a shared first-name pool, a teacher
+    typing just a first name ("Rahul") can otherwise match a same-named
+    student in a different class — this scopes the search to the only
+    class the teacher is ever allowed to act on, so it can't cross-match."""
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM students WHERE class_id = ? AND lower(name) LIKE ?",
+            (class_id, f"%{name.lower()}%"),
+        ).fetchone()
+        return dict(row) if row else None
+
+
 def find_student(student_id: str):
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
