@@ -189,6 +189,14 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False}
 
+    # --- Conversational intents: no tool call, no permission check needed.
+    # `entities` is passed through (not {}) so e.g. capabilities_query can
+    # carry its "about_role" entity into the response.
+    if intent in intent_router.NO_TOOL_INTENTS:
+        reply = reply_with(intent, entities)
+        memory.add_turn(session_id, "assistant", reply)
+        return {"reply": reply, "intent": intent, "denied": False}
+
     # --- THE SECURITY GATE: authorize before asking for clarification ---
     decision = authorize(identity, intent, entities)
     if not decision.allowed:
@@ -202,14 +210,6 @@ def api_chat(req: ChatRequest, identity: Identity = Depends(get_identity)):
         reply = reply_with(intent, entities, missing_info)
         memory.add_turn(session_id, "assistant", reply)
         return {"reply": reply, "intent": intent, "denied": False, "missing_info": missing_info}
-
-    # --- Conversational intents: no tool call, no permission check needed.
-    # `entities` is passed through (not {}) so e.g. capabilities_query can
-    # carry its "about_role" entity into the response.
-    if intent in intent_router.NO_TOOL_INTENTS:
-        reply = reply_with(intent, entities)
-        memory.add_turn(session_id, "assistant", reply)
-        return {"reply": reply, "intent": intent, "denied": False}
 
     # --- Execute the tool (mock API) ---
     tool_fn = tools.TOOL_MAP.get(intent)
